@@ -66,7 +66,8 @@ func TestRigNoAnswerIsAnErrorAndClosesThePort(t *testing.T) {
 func TestReceiverSavesAPicture(t *testing.T) {
 	dir, pics := t.TempDir(), t.TempDir()
 	rx := newReceiver(dir, pics, func() int { return 14230000 })
-	rx.now = func() time.Time { return time.Date(2026, 11, 14, 17, 45, 12, 0, time.UTC) }
+	clock := func() time.Time { return time.Date(2026, 11, 14, 17, 45, 12, 0, time.UTC) }
+	rx.now = clock
 	m := sstv.ByName("Robot 36")
 	img := sstv.TestCard(m.Width, m.Height)
 	audio := append(make([]float32, 24000), sstv.Encode(img, m, 48000)...)
@@ -95,7 +96,7 @@ func TestReceiverSavesAPicture(t *testing.T) {
 		t.Fatal("no live picture")
 	}
 	// the list survives a restart
-	if again := newReceiver(dir, pics, func() int { return 0 }).pictures(); len(again) != 1 || again[0].ID != p.ID {
+	if again := newReceiverAt(dir, pics, func() int { return 0 }, clock).pictures(); len(again) != 1 || again[0].ID != p.ID {
 		t.Fatalf("after restart: %+v", again)
 	}
 }
@@ -264,7 +265,7 @@ func TestSaveDeleteAndExpire(t *testing.T) {
 		t.Fatal("saved a picture that isn't listed")
 	}
 	// the list, saved flags included, survives a restart
-	again := newReceiver(dir, pics, func() int { return 0 })
+	again := newReceiverAt(dir, pics, func() int { return 0 }, func() time.Time { return now })
 	if l := again.pictures(); len(l) != 2 || !l[0].Saved || l[1].Saved {
 		t.Fatalf("after restart: %+v", l)
 	}

@@ -79,7 +79,12 @@ type receiver struct {
 const unsavedKeep = 7 * 24 * time.Hour
 
 func newReceiver(dir, picDir string, freq func() int) *receiver {
-	r := &receiver{picDir: picDir, inboxDir: filepath.Join(dir, "inbox"), indexPath: filepath.Join(dir, "received.json"), freq: freq, now: time.Now}
+	return newReceiverAt(dir, picDir, freq, time.Now)
+}
+
+// newReceiverAt is newReceiver with the clock given (tests set it so expiry doesn't depend on today's date).
+func newReceiverAt(dir, picDir string, freq func() int, now func() time.Time) *receiver {
+	r := &receiver{picDir: picDir, inboxDir: filepath.Join(dir, "inbox"), indexPath: filepath.Join(dir, "received.json"), freq: freq, now: now}
 	os.MkdirAll(r.inboxDir, 0o700)
 	if b, err := os.ReadFile(r.indexPath); err == nil {
 		if err := json.Unmarshal(b, &r.pics); err != nil {
