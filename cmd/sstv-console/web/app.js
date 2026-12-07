@@ -524,7 +524,12 @@ async function listOutputs(keep) {
   sel.add(new Option(outs.length ? "Pick the radio's output…" : "Turn on audio to list outputs", ""));
   for (const d of outs) sel.add(new Option(d.label, d.deviceId));
   if (before && outs.some((d) => d.deviceId === before)) sel.value = before;
-  else if (before && last && last.settings.outLabel) { sel.add(new Option(last.settings.outLabel, before)); sel.value = before; }
+  else if (before && last && last.settings.outLabel) {
+    // the system's id for the same output can change (a re-plugged cable, a new start); the name is what lasts
+    const same = outs.find((d) => d.label === last.settings.outLabel);
+    if (same) { sel.value = same.deviceId; saveStation({ OutDevice: same.deviceId, OutLabel: same.label }); }
+    else { sel.add(new Option(last.settings.outLabel, before)); sel.value = before; }
+  }
   $("out-pick").hidden = outs.length > 0 || !navigator.mediaDevices.selectAudioOutput;
 }
 
@@ -549,7 +554,13 @@ async function route(el) {
   if (!canSink) return;
   const id = $("out-dev").value;
   if (!id) { toggleRadio(true); throw new Error("Pick the output that feeds the radio first (Radio, step 3), so the picture doesn't play through your speakers."); }
-  await el.setSinkId(id);
+  try { await el.setSinkId(id); }
+  catch (e) {
+    toggleRadio(true); listOutputs().catch(() => {});
+    throw new Error(e.name === "NotFoundError"
+      ? "The output you picked for the radio isn't there any more. Check that the radio is on and its USB cable is in, turn audio on, then pick the output again (Radio, step 3). Nothing was sent."
+      : "Couldn't use the chosen output (" + e.message + "). Pick it again in Radio, step 3. Nothing was sent.");
+  }
 }
 
 $("tone-btn").addEventListener("click", async () => {
